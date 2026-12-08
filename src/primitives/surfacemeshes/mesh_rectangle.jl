@@ -245,31 +245,34 @@ end
     @test cartesian(p) ≈ point(0.5, 0.5, 0.0)
 end
 
-function meshrectangle_unit_tri_2graded(h::T, udim) where {T}
-    ds = h^2 / 2
-    s = range(0, 1/2-ds/2, step=ds)
-    xleft = 0.5 * (1 .- sqrt.(1 .- 4*s.^2))
-    xright = 0.5 * (1 .+ sqrt.(1 .- 4*s.^2))
-    x = [xleft; [1/2]; reverse(xright)]
-    y = x
+"""
+    meshrectangle_unit_tri_2graded(h, udim=3)
 
-    @show xleft
-    @show xright
+Mesh the unit square with triangles whose size is graded quadratically towards
+the edges. `h` is the largest element size, reached at the centre lines of the
+square. The spacing goes down to about `h^2/2` at the edges.
 
-    vertices = [point(T,xi,yj,0) for xi in x for yj in y]
-    faces = Vector{SimplexGraph{3}}()
-    for i in 1:length(x)-1
-        for j in 1:length(y)-1
-            push!(faces, SimplexGraph(i + (j-1)*length(x), i + 1 + (j-1)*length(x), i + 1 + j*length(x)))
-            push!(faces, SimplexGraph(i + (j-1)*length(x), i + 1 + j*length(x), i + j*length(x)))
-        end
-    end
-
-    return Mesh(vertices, faces)
+This is a wrapper around [`meshrectangle_unit_tri_2graded2`](@ref) that uses
+`N = ceil(Int, 1/h)` refinement steps per half side.
+"""
+function meshrectangle_unit_tri_2graded(h::Real, udim=3)
+    @assert 0 < h <= 1 "h must lie in (0, 1]"
+    N = ceil(Int, 1/h)
+    return meshrectangle_unit_tri_2graded2(N, udim)
 end
 
 @testitem "unit rectangle" begin
-    m = CompScienceMeshes.meshrectangle_unit_tri_2graded(0.2, 3)
+    h = 0.2
+    m = CompScienceMeshes.meshrectangle_unit_tri_2graded(h, 3)
+    N = 5
+    @test length(m.vertices) == (2N+1)^2
+    @test length(m) == 2 * (2N)^2
+
+    xs = sort(unique(getindex.(m.vertices, 1)))
+    @test first(xs) ≈ 0 && last(xs) ≈ 1
+    gaps = diff(xs)
+    @test maximum(gaps) <= h
+    @test minimum(gaps) ≈ 1 / (2N^2)
 end
 
 function meshrectangle_unit_tri_2graded2(N::T, udim) where {T}
@@ -282,7 +285,7 @@ function meshrectangle_unit_tri_2graded2(N::T, udim) where {T}
 
     #return xleft .+ 0.5
 
-    @show x
+    # @show x
 
     vertices = [point(U,xi,yj,0) for xi in x for yj in y]
     faces = Vector{SimplexGraph{3}}()
@@ -306,7 +309,7 @@ function meshrectangle_tri_2graded(l::T, b::T, N, udim) where {T}
 
     #return xleft .+ 0.5
 
-    @show x
+    # @show x
 
     vertices = [point(U,xi,yj,0) for xi in x for yj in y]
     faces = Vector{SimplexGraph{3}}()
